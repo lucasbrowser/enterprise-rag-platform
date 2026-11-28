@@ -34,6 +34,7 @@ Java 21 e Spring Boot 4.2.0; Python 3.12+ e FastAPI; Angular 22 / TypeScript 6; 
 - PostgreSQL e pgvector reduzem a quantidade de sistemas de dados; dimensão/modelo de embeddings e estratégias de migração precisarão ser versionados.
 - Redis é infraestrutura para trabalho assíncrono quando introduzido; não substitui persistência durável.
 - Keycloak centraliza identidade. Autorização de domínio permanece aplicada pela API.
+- A API é um OAuth 2.0 Resource Server sem sessões; valida JWT pelo issuer OIDC e audience `enterprise-rag-api`. O mapeamento de roles lê apenas `resource_access.enterprise-rag-api.roles`.
 
 ## Referências de compatibilidade
 

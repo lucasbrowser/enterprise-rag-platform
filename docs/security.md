@@ -2,7 +2,22 @@
 
 ## Identidade e autorização
 
-Keycloak é o provedor de identidade. Clientes autenticam usuários e apresentam tokens; a API valida emissor, audiência, assinatura, validade e escopos/claims necessários. A autorização é aplicada no servidor em cada operação e deve considerar o tenant e o recurso solicitado. O serviço Python só deve aceitar chamadas da API ou identidades de serviço autorizadas.
+Keycloak é o provedor OIDC. A API atua como OAuth 2.0 Resource Server stateless: valida assinatura via JWKS descoberto pelo issuer OIDC, `iss`, validade temporal e `aud=enterprise-rag-api`. `KEYCLOAK_ISSUER_URI` e `KEYCLOAK_API_AUDIENCE` são obrigatórios; não existe fallback para um issuer local na configuração da aplicação.
+
+O Compose importa o realm `enterprise-rag` e dois clients:
+
+| Client | Tipo e uso | Controles |
+| --- | --- | --- |
+| `enterprise-rag-web` | Público, para SPA | Authorization Code, PKCE S256; implicit e password/direct grants desativados; redirect e web origin limitados a `localhost:4200` |
+| `enterprise-rag-api` | Bearer-only, recurso protegido | Não inicia login nem emite token; papéis `platform-user` e `platform-admin`; audience incluída no access token do client web |
+
+O realm não importa usuários de exemplo. Atribua papéis a usuários somente no ambiente local conforme necessário. A API mapeia exclusivamente roles do client `enterprise-rag-api` para `ROLE_<role>`; authorities de outros clients não concedem acesso. Política atual: health do Actuator é público, `/api/v1/admin/**` requer `ROLE_platform-admin`, `/api/v1/**` requer autenticação e rotas não declaradas são negadas. Não há endpoints de negócio nesta etapa.
+
+A autorização é aplicada no servidor em cada operação e deve considerar tenant e recurso solicitado. O serviço Python só deve aceitar chamadas da API ou identidades de serviço autorizadas; ele não toma decisões de autorização de domínio.
+
+Em ambientes não locais, configurar issuer público canônico com TLS e garantir que o valor seja exatamente igual ao claim `iss` e que a API consiga descobrir/chamar o JWKS. Clientes, origins e redirect URIs devem ser específicos por ambiente. Nunca reutilizar o client de desenvolvimento sem revisar essas configurações.
+
+Referências: [Spring Security Resource Server JWT](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html), [Keycloak hostname e URLs OIDC](https://www.keycloak.org/server/hostname), [Keycloak audience mapper](https://www.keycloak.org/admin-api/protocol-mappers).
 
 ## Dados e entradas
 
@@ -14,7 +29,7 @@ Keycloak é o provedor de identidade. Clientes autenticam usuários e apresentam
 
 ## Segredos e infraestrutura
 
-Credenciais do Compose são somente para desenvolvimento local. Produção deve obter segredos de um gerenciador dedicado, usar TLS, redes privadas, políticas de menor privilégio e rotação de credenciais. Painéis administrativos e portas internas não devem ser publicados externamente.
+`.env.example` contém somente placeholders locais; copie para `.env`, substitua-os e não versione o arquivo `.env`. Compose publica serviços somente em loopback e os conecta por uma rede interna. Produção deve obter segredos de um gerenciador dedicado, usar TLS, redes privadas, políticas de menor privilégio e rotação de credenciais. Painéis administrativos e portas internas não devem ser publicados externamente.
 
 ## Riscos específicos de RAG
 

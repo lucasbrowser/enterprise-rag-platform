@@ -30,18 +30,24 @@ prompts/               especificações de tarefas T-00 a T-10
 Requisitos: Docker com Compose v2, Java 21, Maven 3.9+, Python 3.12+, Node.js 22.22+ e npm.
 
 ```bash
-docker compose -f infra/docker/compose.yaml up -d
+cp .env.example .env
+# Edite .env e substitua os valores replace-* por credenciais locais fortes.
+docker compose --env-file .env -f infra/compose.yaml up -d --build
 ```
 
-Serviços locais: PostgreSQL `localhost:5432` (`rag/rag`), Redis `localhost:6379`, MinIO API `localhost:9000` e console `localhost:9001` (`minioadmin/minioadmin`), Keycloak `localhost:8081` (`admin/admin`). Credenciais são exclusivamente para desenvolvimento local.
+Todos os ports publicados ficam vinculados a `127.0.0.1`. Serviços locais: PostgreSQL `localhost:5432` (DB `rag`), Redis `localhost:6379`, MinIO API `localhost:9000` e console `localhost:9001`, Keycloak `localhost:8081`. O Compose cria o bucket `documents`, instala pgvector, cria o DB `keycloak` e importa o realm `enterprise-rag` com os clientes `enterprise-rag-web` e `enterprise-rag-api`. Credenciais do `.env` são exclusivamente para desenvolvimento local.
+
+Para ver health checks: `docker compose --env-file .env -f infra/compose.yaml ps`. Para validar conectividade e persistência: `bash infra/scripts/verify-compose.sh`.
 
 Para iniciar as aplicações em terminais separados:
 
 ```bash
-cd apps/api && mvn spring-boot:run
+cd apps/api && KEYCLOAK_ISSUER_URI=http://localhost:8081/realms/enterprise-rag KEYCLOAK_API_AUDIENCE=enterprise-rag-api mvn spring-boot:run
 cd apps/ai-service && python -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]' && uvicorn app.main:app --reload --port 8000
 cd apps/web && npm install && npm start
 ```
+
+Para parar os serviços mantendo os dados: `docker compose --env-file .env -f infra/compose.yaml down`. `down -v` apaga permanentemente os volumes locais de PostgreSQL, Redis e MinIO.
 
 A API Java escuta em `http://localhost:8080`, a API de IA em `http://localhost:8000` e o Angular em `http://localhost:4200`. Endpoints de documentação locais: `/swagger-ui.html` (Java, quando habilitado futuramente) e `/docs` (FastAPI). A fundação não publica endpoints funcionais além de health checks.
 

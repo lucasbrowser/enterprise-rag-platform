@@ -8,3 +8,5 @@
 - **Frontend:** build com compilação estrita e testes de componente para comportamento de UI.
 
 CI deve executar validações por aplicação e não exigir serviços remotos para testes unitários. Testes de integração devem iniciar suas dependências explicitamente e limpar dados. Nesta fundação, há teste de contexto Java e teste do health check FastAPI; a aplicação Angular tem verificação de build. Resultados e limitações de cada execução são reportados no PR.
+
+Para infraestrutura Docker local, `bash infra/scripts/verify-compose.sh` valida a configuração, health checks, conectividade com PostgreSQL/pgvector, Redis, MinIO/bucket e descoberta OIDC do Keycloak; depois reinicia os serviços e confere persistência. Requer Docker Compose v2, `.env` local e `curl`; deixa os serviços em execução e não remove volumes.

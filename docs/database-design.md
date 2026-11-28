@@ -2,7 +2,7 @@
 
 ## Plataforma
 
-PostgreSQL é o banco relacional principal. A extensão pgvector suporta vetores junto aos metadados relacionais. O diretório `infra/docker/postgres/init` habilita a extensão apenas para o ambiente local; produção deve habilitá-la por migração controlada.
+PostgreSQL é o banco relacional principal. A extensão pgvector suporta vetores junto aos metadados relacionais no banco `rag`. O diretório `infra/docker/postgres/init` habilita a extensão apenas para o ambiente local e cria o banco separado `keycloak`, usado pelo provedor de identidade; produção deve provisionar ambos por IaC/migrações controladas.
 
 ## Diretrizes
 
@@ -16,7 +16,7 @@ PostgreSQL é o banco relacional principal. A extensão pgvector suporta vetores
 
 ## Local
 
-Compose cria o banco `rag` e o usuário local `rag`; a senha simples é apenas para desenvolvimento. O volume persiste dados entre reinícios. Para reiniciar dados, remova explicitamente o volume Docker local após confirmar que não precisa dele.
+Compose cria os bancos `rag` e `keycloak` e um usuário configurável via `.env`. O volume persiste dados entre reinícios. Para remover dados, use explicitamente `docker compose --env-file .env -f infra/compose.yaml down -v` somente após confirmar que eles podem ser apagados.
 
 ## Pendências
 

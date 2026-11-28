@@ -1,0 +1,76 @@
+{
+  "realm": "enterprise-rag",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "enterprise-rag-api",
+      "name": "Enterprise RAG API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false
+    },
+    {
+      "clientId": "enterprise-rag-web",
+      "name": "Enterprise RAG Web (local development)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:4200/*"],
+      "webOrigins": ["http://localhost:4200"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "access.token.lifespan": "300"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "roles",
+        "basic",
+        "profile",
+        "email",
+        "enterprise-rag-api-audience"
+      ]
+    }
+  ],
+  "roles": {
+    "client": {
+      "enterprise-rag-api": [
+        {"name": "platform-user", "description": "Authenticated platform user"},
+        {"name": "platform-admin", "description": "Platform administrator"}
+      ]
+    }
+  },
+  "clientScopes": [
+    {
+      "name": "enterprise-rag-api-audience",
+      "description": "Adds the API resource as an access-token audience",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "enterprise-rag-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "enterprise-rag-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "lightweight.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

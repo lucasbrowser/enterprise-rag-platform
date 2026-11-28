@@ -11,7 +11,17 @@
 
 ## Estado inicial
 
-Não há contratos funcionais definidos. Spring Actuator expõe health local; FastAPI expõe `/health` e `/docs` para desenvolvimento. Não considerar `/docs` endpoint público de produção.
+Não há contratos funcionais definidos. Spring Actuator expõe `/actuator/health` sem autenticação; demais rotas Actuator são negadas. Rotas futuras sob `/api/v1/**` requerem Bearer access token emitido pelo issuer configurado, com `aud` contendo `enterprise-rag-api`. `/api/v1/admin/**` requer também a role de client `platform-admin`. FastAPI expõe `/health` e `/docs` para desenvolvimento. Não considerar `/docs` endpoint público de produção.
+
+### Provisionamento local OIDC
+
+- Realm: `enterprise-rag`.
+- SPA: `enterprise-rag-web`, público, Authorization Code com PKCE S256, redirect `http://localhost:4200/*`, sem implicit/password grants.
+- Resource: `enterprise-rag-api`, bearer-only. Seu client audience é inserido no access token da SPA.
+- Papéis de client: `platform-user`, `platform-admin`; usuários e atribuições são criados manualmente no realm local.
+- Configuração da API: `KEYCLOAK_ISSUER_URI` deve corresponder a `iss`; `KEYCLOAK_API_AUDIENCE` deve estar na claim `aud`.
+
+O teste de segurança usa probes registrados somente no contexto de teste; eles não fazem parte do contrato/runtime da API.
 
 ## Compatibilidade
 

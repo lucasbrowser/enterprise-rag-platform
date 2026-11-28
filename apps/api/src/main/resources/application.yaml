@@ -3,6 +3,13 @@ spring:
     name: enterprise-rag-api
   jackson:
     default-property-inclusion: non_null
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          audiences:
+            - ${KEYCLOAK_API_AUDIENCE}
 
 management:
   endpoints:
