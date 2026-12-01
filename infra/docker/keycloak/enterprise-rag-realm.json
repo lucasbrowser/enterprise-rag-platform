@@ -37,7 +37,8 @@
         "basic",
         "profile",
         "email",
-        "enterprise-rag-api-audience"
+        "enterprise-rag-api-audience",
+        "enterprise-rag-tenant"
       ]
     }
   ],
@@ -68,6 +69,32 @@
             "id.token.claim": "false",
             "access.token.claim": "true",
             "lightweight.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "enterprise-rag-tenant",
+      "description": "Adds the trusted tenant identifier to access tokens",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false",
+            "multivalued": "false",
+            "aggregate.attrs": "false"
           }
         }
       ]

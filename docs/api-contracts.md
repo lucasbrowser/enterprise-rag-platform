@@ -23,6 +23,20 @@ Não há contratos funcionais definidos. Spring Actuator expõe `/actuator/healt
 
 O teste de segurança usa probes registrados somente no contexto de teste; eles não fazem parte do contrato/runtime da API.
 
+## Gestão de documentos (`/api/v1/documents`)
+
+Todas as rotas exigem bearer token válido e claim `tenant_id` UUID. O tenant é derivado do token, nunca de parâmetro do cliente. Upload multipart usa campo `file`, aceita PDF (`application/pdf`, extensão `.pdf`, assinatura `%PDF-`) e texto UTF-8 (`text/plain`, `.txt`), com limite padrão de 10 MiB configurável por `DOCUMENT_MAX_UPLOAD_BYTES` e `DOCUMENT_MAX_UPLOAD_SIZE`.
+
+| Método e rota | Resultado |
+| --- | --- |
+| `POST /api/v1/documents` | Cria documento e versão 1; `201` com metadados e `Location`. |
+| `POST /api/v1/documents/{id}/versions` | Cria versão imutável; `201`; concorrência conflitante retorna `409`. |
+| `GET /api/v1/documents/{id}` | Metadados da versão mais recente ativa. |
+| `GET /api/v1/documents/{id}/content?version={n}` | Download autorizado da versão indicada ou mais recente. |
+| `DELETE /api/v1/documents/{id}` | Exclusão lógica (`204`); metadados e objeto deixam de ser acessíveis pelas rotas. |
+
+Erros usam `ProblemDetail`: `400` arquivo vazio/malformado, `401` sem token, `403` claim tenant ausente/inválida, `404` não existe/não pertence ao tenant, `409` conflito de versão, `413` excedeu limite, `415` formato não suportado e `502` falha do storage. Checksum SHA-256, tenant e chave interna de storage não podem ser fornecidos pelo cliente; checksum e metadados são calculados/persistidos pela API.
+
 ## Compatibilidade
 
 Mudanças aditivas são preferidas; remoções e mudanças semânticas exigem versão/planejamento de migração. Manter exemplos e testes de contrato junto às especificações quando endpoints forem adicionados.

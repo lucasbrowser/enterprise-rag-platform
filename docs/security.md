@@ -15,6 +15,8 @@ O realm não importa usuários de exemplo. Atribua papéis a usuários somente n
 
 A autorização é aplicada no servidor em cada operação e deve considerar tenant e recurso solicitado. O serviço Python só deve aceitar chamadas da API ou identidades de serviço autorizadas; ele não toma decisões de autorização de domínio.
 
+O módulo de documentos exige a claim `tenant_id` no access token validado. Ela deve conter UUID emitido por componente confiável do provedor de identidade. O realm local mapeia o atributo de usuário `tenant_id` para essa claim no access token; a atribuição do atributo é administrativa, nunca coletada do frontend. A API ignora qualquer tenant enviado em body, query ou headers; ausência ou formato inválido da claim é negado com `403`. Cada consulta de metadados e objeto combina tenant e ID, retornando `404` para recurso de outro tenant para não revelar sua existência. O provisionamento do tenant e a atribuição desse atributo ficam para a fundação de tenant.
+
 Em ambientes não locais, configurar issuer público canônico com TLS e garantir que o valor seja exatamente igual ao claim `iss` e que a API consiga descobrir/chamar o JWKS. Clientes, origins e redirect URIs devem ser específicos por ambiente. Nunca reutilizar o client de desenvolvimento sem revisar essas configurações.
 
 Referências: [Spring Security Resource Server JWT](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html), [Keycloak hostname e URLs OIDC](https://www.keycloak.org/server/hostname), [Keycloak audience mapper](https://www.keycloak.org/admin-api/protocol-mappers).

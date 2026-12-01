@@ -10,10 +10,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -27,12 +24,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(properties = {
+@WebMvcTest(controllers = SecurityAuthorizationTests.TestProbeController.class, properties = {
         "spring.security.oauth2.resourceserver.jwt.issuer-uri=https://issuer.invalid/realms/test",
         "spring.security.oauth2.resourceserver.jwt.audiences[0]=enterprise-rag-api"
 })
-@AutoConfigureMockMvc
-@Import(SecurityAuthorizationTests.TestEndpoints.class)
+@Import({SecurityConfiguration.class, SecurityAuthorizationTests.TestProbeController.class})
 class SecurityAuthorizationTests {
 
     @Autowired
@@ -83,16 +79,8 @@ class SecurityAuthorizationTests {
         assertThat(authorities).doesNotContain("ROLE_untrusted-role");
     }
 
-    @TestConfiguration
-    static class TestEndpoints {
-        @Bean
-        TestProbeController testProbeController() {
-            return new TestProbeController();
-        }
-    }
-
     @Controller
-    static class TestProbeController {
+    public static class TestProbeController {
         @GetMapping("/api/v1/test/access")
         @ResponseBody
         String authenticatedProbe() {

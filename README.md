@@ -49,6 +49,6 @@ cd apps/web && npm install && npm start
 
 Para parar os serviços mantendo os dados: `docker compose --env-file .env -f infra/compose.yaml down`. `down -v` apaga permanentemente os volumes locais de PostgreSQL, Redis e MinIO.
 
-A API Java escuta em `http://localhost:8080`, a API de IA em `http://localhost:8000` e o Angular em `http://localhost:4200`. Endpoints de documentação locais: `/swagger-ui.html` (Java, quando habilitado futuramente) e `/docs` (FastAPI). A fundação não publica endpoints funcionais além de health checks.
+A API Java escuta em `http://localhost:8080`, a API de IA em `http://localhost:8000` e o Angular em `http://localhost:4200`. A API Java oferece gestão autenticada de documentos em `/api/v1/documents`; contratos, claim tenant requerida e comandos para upload/download estão em [docs/api-contracts.md](docs/api-contracts.md) e [docs/deployment.md](docs/deployment.md). A API de IA permanece sem pipeline RAG nesta tarefa.
 
 Consulte [docs/architecture.md](docs/architecture.md) e [docs/deployment.md](docs/deployment.md) para decisões e pendências.
