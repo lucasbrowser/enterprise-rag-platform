@@ -27,6 +27,8 @@ O teste de segurança usa probes registrados somente no contexto de teste; eles 
 
 Todas as rotas exigem bearer token válido e claim `tenant_id` UUID. O tenant é derivado do token, nunca de parâmetro do cliente. Upload multipart usa campo `file`, aceita PDF (`application/pdf`, extensão `.pdf`, assinatura `%PDF-`) e texto UTF-8 (`text/plain`, `.txt`), com limite padrão de 10 MiB configurável por `DOCUMENT_MAX_UPLOAD_BYTES` e `DOCUMENT_MAX_UPLOAD_SIZE`.
 
+As respostas de upload e nova versão incluem `ingestionJobId`. Java cria o job durável na mesma transação dos metadados e tenta notificar o serviço AI após commit. A notificação é uma otimização; Celery Beat recupera jobs pendentes mesmo quando o serviço AI ou Redis estava indisponível.
+
 | Método e rota | Resultado |
 | --- | --- |
 | `POST /api/v1/documents` | Cria documento e versão 1; `201` com metadados e `Location`. |
@@ -36,6 +38,10 @@ Todas as rotas exigem bearer token válido e claim `tenant_id` UUID. O tenant é
 | `DELETE /api/v1/documents/{id}` | Exclusão lógica (`204`); metadados e objeto deixam de ser acessíveis pelas rotas. |
 
 Erros usam `ProblemDetail`: `400` arquivo vazio/malformado, `401` sem token, `403` claim tenant ausente/inválida, `404` não existe/não pertence ao tenant, `409` conflito de versão, `413` excedeu limite, `415` formato não suportado e `502` falha do storage. Checksum SHA-256, tenant e chave interna de storage não podem ser fornecidos pelo cliente; checksum e metadados são calculados/persistidos pela API.
+
+### API interna AI (`/internal/v1/ingestion/jobs`)
+
+Somente serviços autorizados na rede interna podem acessar esta API. Cada chamada exige `Authorization: Bearer <AI_SERVICE_TOKEN>`. `POST /{jobId}/dispatch` pede despacho imediato e responde `202`; `GET /{jobId}` retorna estado, tenant, documento/versão, tentativas, duração, páginas, chunks, modelo e erro categorizado. Os endpoints não aceitam tenant, usuário ou object key do frontend; o worker carrega os dados oficiais pelas tabelas de documento/versão. O identificador do job é determinístico pela identidade e checksum da versão.
 
 ## Compatibilidade
 

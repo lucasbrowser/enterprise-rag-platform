@@ -56,6 +56,12 @@ class DocumentManagementIntegrationTests extends AbstractDocumentIntegrationTest
                 SELECT count(*) FROM document_versions
                 WHERE tenant_id = ? AND document_id = ? AND checksum_sha256 = ?
                 """, Integer.class, tenantId, UUID.fromString(documentId), expectedChecksum)).isEqualTo(1);
+        String ingestionJobId = json(result, "$.ingestionJobId");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT status FROM ingestion_jobs
+                WHERE id = ? AND tenant_id = ? AND document_id = ?
+                """, String.class, UUID.fromString(ingestionJobId), tenantId, UUID.fromString(documentId)))
+                .isEqualTo("PENDING");
 
         mockMvc.perform(get("/api/v1/documents/{id}/content", documentId)
                         .with(jwt().jwt(token -> token.claim("tenant_id", tenantId.toString()))))

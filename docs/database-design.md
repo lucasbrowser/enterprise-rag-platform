@@ -20,6 +20,12 @@ A migração `V1__create_document_management.sql` cria `document_records` e `doc
 
 Exclusão é lógica: grava `deleted_at`, oculta todas as versões das rotas e mantém objetos/metadados para política de retenção e auditoria futura. Definir remoção física e retenção por requisitos regulatórios antes de produção.
 
+## Ingestão documental
+
+A migração `V2__create_document_ingestion_pipeline.sql` adiciona `ingestion_jobs` e `document_chunks`. Java cria o job `PENDING` na mesma transação que registra cada versão. O serviço AI atualiza estado, tentativas, horários, duração, páginas, chunks e modelo; Flyway continua sendo a única fonte de criação do esquema. A chave do job é determinística por tenant, documento, versão e SHA-256, com constraint única por versão/checksum.
+
+`document_chunks` guarda índice sequencial, página original, texto normalizado, checksum da origem, versão do pipeline/modelo e embedding `vector(1536)`. A restrição única por tenant/documento/versão/índice e a substituição em transação tornam reprocessamento atômico e idempotente. Índice HNSW cosseno prepara busca futura; nenhuma consulta de retrieval foi incluída. Conteúdo integral e binários não ficam em `ingestion_jobs`.
+
 ## Local
 
 Compose cria os bancos `rag` e `keycloak` e um usuário configurável via `.env`. O volume persiste dados entre reinícios. Para remover dados, use explicitamente `docker compose --env-file .env -f infra/compose.yaml down -v` somente após confirmar que eles podem ser apagados.

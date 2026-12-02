@@ -70,6 +70,33 @@ wait_completed() {
   return 1
 }
 
+wait_running() {
+  local service="$1"
+  local timeout_seconds="${2:-120}"
+  local deadline=$((SECONDS + timeout_seconds))
+  local container_id state
+
+  while (( SECONDS < deadline )); do
+    container_id="$("${compose[@]}" ps -q "$service")"
+    if [[ -n "$container_id" ]]; then
+      state="$(docker inspect --format '{{.State.Status}}' "$container_id")"
+      if [[ "$state" == "running" ]]; then
+        return 0
+      fi
+      if [[ "$state" == "exited" || "$state" == "dead" ]]; then
+        "${compose[@]}" logs "$service" >&2
+        echo "Service $service entered state $state." >&2
+        return 1
+      fi
+    fi
+    sleep 2
+  done
+
+  "${compose[@]}" logs "$service" >&2
+  echo "Timed out waiting for $service to run." >&2
+  return 1
+}
+
 echo "Checking Compose configuration..."
 "${compose[@]}" config --quiet
 
@@ -80,6 +107,9 @@ wait_healthy redis
 wait_healthy minio
 wait_completed minio-init
 wait_healthy keycloak 600
+wait_healthy ai-service
+wait_running ai-worker
+wait_running ai-beat
 
 echo "Checking PostgreSQL connectivity and pgvector..."
 "${compose[@]}" exec -T postgres sh -ec '

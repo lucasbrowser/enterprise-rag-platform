@@ -12,7 +12,7 @@ docker compose --env-file .env -f infra/compose.yaml ps
 bash infra/scripts/verify-compose.sh
 ```
 
-As portas publicadas ficam limitadas a loopback: PostgreSQL 5432, Redis 6379, MinIO 9000/9001 e Keycloak 8081. Todos os serviços estão na rede interna `enterprise-rag-internal`. O Keycloak guarda seu estado no DB `keycloak` do PostgreSQL e importa `infra/docker/keycloak/enterprise-rag-realm.json`; a senha administrativa local está no `.env`. O bucket `documents` é criado pelo serviço one-shot `minio-init`. Interfaces das aplicações: API 8080, IA 8000 e web 4200.
+As portas publicadas ficam limitadas a loopback: PostgreSQL 5432, Redis 6379, MinIO 9000/9001, Keycloak 8081 e API interna de IA 8000. Os serviços usam `enterprise-rag-internal`; somente `ai-worker` também participa de `enterprise-rag-ai-provider-egress` para acessar a API OpenAI. A porta local 8000 permite desenvolvimento da API Java no host e exige `AI_SERVICE_TOKEN`. O Compose inicia `ai-service`, `ai-worker` e `ai-beat`. O Keycloak guarda seu estado no DB `keycloak` do PostgreSQL e importa `infra/docker/keycloak/enterprise-rag-realm.json`; a senha administrativa local está no `.env`. O bucket `documents` é criado pelo serviço one-shot `minio-init`. Interfaces das aplicações: API 8080, IA 8000 e web 4200.
 
 O healthcheck do Keycloak consulta o endpoint readiness no management port 9000, que não é publicado no host; MinIO usa `mc ready`. Veja também a [documentação de health do Keycloak](https://www.keycloak.org/server/health), o [healthcheck do Compose MinIO](https://github.com/minio/minio/blob/master/docs/orchestration/docker-compose/docker-compose.yaml) e a [ordem de inicialização no Docker Compose](https://docs.docker.com/compose/how-tos/startup-order/).
 
@@ -33,6 +33,12 @@ KEYCLOAK_API_AUDIENCE=enterprise-rag-api mvn spring-boot:run
 A URI OIDC precisa ser acessível pelo processo da API e idêntica ao issuer dos tokens. Flyway aplica as migrações na inicialização.
 
 Execute IA: `cd apps/ai-service && python -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]' && uvicorn app.main:app --reload --port 8000`.
+
+Configure `AI_SERVICE_TOKEN` com um segredo aleatório compartilhado somente entre Java e IA e `OPENAI_API_KEY` com uma credencial do provedor antes de processar documentos. Java cria `ingestionJobId` e grava `ingestion_jobs` junto da versão; a notificação interna após commit é limitada por timeout. Celery processa em segundo plano e Celery Beat recupera jobs pendentes/leases expirados. A migration V2 é aplicada pela API Java no startup; inicie a API ao menos uma vez antes de processar documentos. Para execução da API Java no host, carregue `.env` antes do `mvn spring-boot:run`; `AI_SERVICE_BASE_URL` pode permanecer `http://localhost:8000`.
+
+O serviço interno oferece `POST /internal/v1/ingestion/jobs/{jobId}/dispatch` e `GET /internal/v1/ingestion/jobs/{jobId}`, ambos com `Authorization: Bearer $AI_SERVICE_TOKEN`. São contratos entre serviços, não endpoints do frontend. O status também aparece nos logs JSON do worker; esta etapa não adiciona endpoint público de consulta de ingestão.
+
+Para executar testes de integração Python contra os containers locais sem chamar OpenAI, instale `.[dev]`, exporte `AI_DATABASE_HOST=localhost`, `AI_DATABASE_PORT`, `AI_DATABASE_NAME`, `AI_DATABASE_USER`, `AI_DATABASE_PASSWORD`, `AI_REDIS_HOST=localhost`, `AI_REDIS_PORT`, `AI_REDIS_PASSWORD`, `MINIO_ENDPOINT=http://localhost:9000`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` e `MINIO_BUCKET=documents`, depois rode `RUN_INGESTION_INTEGRATION_TESTS=1 pytest -m integration`. O módulo `apps/api` precisa ter aplicado as migrações Flyway no banco local. O teste de ponta a ponta injeta embeddings determinísticos e limpa seus próprios dados.
 
 Execute web: `cd apps/web && npm install && npm start`.
 

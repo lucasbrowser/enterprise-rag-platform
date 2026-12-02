@@ -6,6 +6,7 @@ import java.util.UUID;
 
 public record DocumentResponse(
         UUID id,
+        UUID ingestionJobId,
         int version,
         String fileName,
         String contentType,
@@ -14,7 +15,7 @@ public record DocumentResponse(
         Instant createdAt) {
 
     static DocumentResponse from(DocumentVersion version) {
-        return new DocumentResponse(version.documentId(), version.versionNumber(), version.fileName(),
+        return new DocumentResponse(version.documentId(), version.ingestionJobId(), version.versionNumber(), version.fileName(),
                 version.contentType(), version.sizeBytes(), version.checksumSha256(), version.createdAt());
     }
 }

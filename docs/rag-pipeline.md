@@ -1,17 +1,18 @@
 # Pipeline RAG
 
-Este documento define responsabilidades-alvo, não uma implementação nesta etapa.
+Este documento descreve o estado atual e as próximas responsabilidades do pipeline.
 
-1. **Ingestão:** API autentica e autoriza o envio; valida limites e registra metadados.
-2. **Armazenamento:** binário é escrito no MinIO; status e referência persistem no PostgreSQL.
-3. **Processamento assíncrono:** Redis coordena tarefas com idempotência, retries limitados e fila de falhas definida.
-4. **Extração e chunking:** serviço de IA extrai texto, normaliza e divide preservando referências de página/seção.
-5. **Embedding:** registrar provedor/modelo, dimensão e versão; proteger conteúdo enviado a provedores externos.
-6. **Indexação:** persistir chunks e vetores associados ao tenant no PostgreSQL/pgvector.
-7. **Consulta:** validar identidade e escopo; recuperar apenas dados autorizados; aplicar ranking e limites.
-8. **Geração:** construir prompt com instruções confiáveis separadas do conteúdo recuperado, gerar resposta e referências.
-9. **Auditoria:** medir latência, erros, modelo, consumo e IDs de fontes sem registrar texto sensível.
+1. **Ingestão T-03:** API autentica e autoriza, valida PDF/TXT e persiste binário no MinIO e metadados/versionamento no PostgreSQL.
+2. **Job durável T-04:** na transação da versão, Java cria `ingestion_jobs=PENDING`. O bearer de serviço notifica FastAPI; Celery Beat reconcilia jobs pendentes via Redis.
+3. **Extração T-04:** worker carrega metadados confiáveis do PostgreSQL e o objeto do MinIO; `PyPDFLoader` e `TextLoader` extraem PDF textual e TXT UTF-8. PDF sem texto falha sem gerar vetor vazio.
+4. **Normalização e chunking T-04:** reduz espaços horizontais excedentes, normaliza quebras mantendo parágrafos e divide por 800 tokens com overlap 120, configuráveis, preservando página e sequência.
+5. **Embedding e indexação T-04:** `text-embedding-3-small` gera vetores de 1536 dimensões; chunks e vetores são substituídos atomicamente no PostgreSQL/pgvector e ligados ao tenant/documento/versão/checksum.
+6. **Consulta T-07:** validar identidade e escopo; recuperar somente dados autorizados; aplicar ranking e limites.
+7. **Geração T-08:** separar instruções confiáveis de conteúdo recuperado, gerar resposta e referências.
+8. **Avaliação T-09:** medir latência, erros, modelo, consumo, qualidade e IDs de fontes sem registrar texto sensível.
 
 ## Requisitos transversais
 
 Idempotência, versionamento de pipeline/modelo, timeouts, limites de token, tratamento de documentos maliciosos, isolamento por tenant, deleção propagada e avaliação de qualidade/segurança. Contratos e políticas detalhadas serão definidos com as tarefas funcionais.
+
+Jobs usam estados `PENDING`, `PROCESSING`, `COMPLETED` e `FAILED`, tentativas limitadas com backoff exponencial e reconciliação de leases expirados. O registro guarda páginas, chunks, modelo, duração e erro categorizado; tokens permanecem nulos quando o SDK do provedor não entrega essa métrica. Conteúdo de documentos não vai para logs. OCR, DOCX/XLSX, retrieval e resposta a perguntas ficam fora desta etapa.

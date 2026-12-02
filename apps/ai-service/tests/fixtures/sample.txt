@@ -1,0 +1,3 @@
+Enterprise RAG ingestion sample.
+
+The original paragraph boundary is preserved, and this fixture is used without an external embedding request.

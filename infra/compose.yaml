@@ -112,6 +112,77 @@ services:
     restart: unless-stopped
     networks: [platform-internal]
 
+  ai-service:
+    image: enterprise-rag-ai:0.1.0
+    build:
+      context: ../apps/ai-service
+      dockerfile: Dockerfile
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment: &ai-environment
+      AI_DATABASE_HOST: postgres
+      AI_DATABASE_PORT: "5432"
+      AI_DATABASE_NAME: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      AI_DATABASE_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      AI_DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      AI_REDIS_HOST: redis
+      AI_REDIS_PORT: "6379"
+      AI_REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      AI_INTERNAL_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?Set AI_SERVICE_TOKEN in .env}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+      MINIO_BUCKET: documents
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}
+    ports:
+      - "127.0.0.1:${AI_SERVICE_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    networks: [platform-internal]
+
+  ai-worker:
+    image: enterprise-rag-ai:0.1.0
+    build:
+      context: ../apps/ai-service
+      dockerfile: Dockerfile
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "--loglevel=INFO", "--queues=ingestion"]
+    environment: *ai-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    networks: [platform-internal, ai-provider-egress]
+
+  ai-beat:
+    image: enterprise-rag-ai:0.1.0
+    build:
+      context: ../apps/ai-service
+      dockerfile: Dockerfile
+    command: ["celery", "-A", "app.workers.celery_app:celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    environment: *ai-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [platform-internal]
+
 volumes:
   postgres_data:
   redis_data:
@@ -121,3 +192,5 @@ networks:
   platform-internal:
     name: enterprise-rag-internal
     internal: true
+  ai-provider-egress:
+    name: enterprise-rag-ai-provider-egress

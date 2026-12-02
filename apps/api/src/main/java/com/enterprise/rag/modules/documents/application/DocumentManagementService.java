@@ -31,16 +31,19 @@ public class DocumentManagementService {
 
     private final DocumentRepository repository;
     private final DocumentStorage storage;
+    private final DocumentIngestionDispatcher ingestionDispatcher;
     private final Clock clock;
     private final long maxUploadBytes;
 
     public DocumentManagementService(
             DocumentRepository repository,
             DocumentStorage storage,
+            DocumentIngestionDispatcher ingestionDispatcher,
             Clock clock,
             @Value("${documents.max-upload-bytes}") long maxUploadBytes) {
         this.repository = repository;
         this.storage = storage;
+        this.ingestionDispatcher = ingestionDispatcher;
         this.clock = clock;
         this.maxUploadBytes = maxUploadBytes;
     }
@@ -99,8 +102,9 @@ public class DocumentManagementService {
 
         DocumentVersion version = new DocumentVersion(documentId, tenantId, versionNumber,
                 fileName, contentType, content.length, checksum, objectKey, Instant.now(clock), actorId);
+        DocumentVersion saved;
         try {
-            return versionNumber == 1 && repository.findLatest(tenantId, documentId).isEmpty()
+            saved = versionNumber == 1 && repository.findLatest(tenantId, documentId).isEmpty()
                     ? repository.createDocument(version)
                     : repository.addVersion(version);
         } catch (DataIntegrityViolationException exception) {
@@ -110,6 +114,8 @@ public class DocumentManagementService {
             cleanupObject(objectKey, exception);
             throw exception;
         }
+        ingestionDispatcher.dispatch(saved.ingestionJobId());
+        return saved;
     }
 
     private void validateUpload(String fileName, String contentType, byte[] content) {

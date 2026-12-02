@@ -19,7 +19,8 @@ public abstract class AbstractDocumentIntegrationTest {
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("pgvector/pgvector:0.8.1-pg18")
             .withDatabaseName("rag")
             .withUsername("rag_test")
-            .withPassword("rag_test_password");
+            .withPassword("rag_test_password")
+            .withInitScript("init-pgvector.sql");
 
     static final GenericContainer<?> OBJECT_STORAGE = new GenericContainer<>(
             "pgsty/silo:RELEASE.2026-09-16T00-00-00Z")

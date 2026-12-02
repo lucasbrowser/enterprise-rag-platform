@@ -18,7 +18,7 @@ Keycloak issues identity tokens; Java validates them and enforces access.
 - **Application:** casos de uso, portas e coordenação transacional.
 - **Domain:** entidades, invariantes e políticas puras, sem dependência de framework.
 - **Infrastructure:** persistência, clientes externos, mensageria e configuração técnica.
-- **AI service:** API e pipeline de IA, com contratos explícitos; não é fonte de verdade de dados corporativos.
+- **AI service:** API interna e pipeline de ingestão; recebe jobs duráveis do módulo `documents`, processa conteúdo no worker Celery e persiste chunks/vetores versionados no PostgreSQL/pgvector.
 - **Web:** aplicação Angular consumidora de APIs públicas, sem acesso direto a dados ou serviços internos.
 
 Os pacotes por módulo devem evitar dependências cruzadas em implementações. Comunicação entre módulos Java ocorre por interfaces/casos de uso públicos do módulo. O módulo `documents` implementa gestão de metadados/versionamento em PostgreSQL e binários em MinIO; seus pacotes `domain`, `application`, `infrastructure` e `presentation` seguem essas fronteiras.
@@ -36,6 +36,8 @@ Java 21 e Spring Boot 4.2.0; Python 3.12+ e FastAPI; Angular 22 / TypeScript 6; 
 - Keycloak centraliza identidade. Autorização de domínio permanece aplicada pela API.
 - A API é um OAuth 2.0 Resource Server sem sessões; valida JWT pelo issuer OIDC e audience `enterprise-rag-api`. O mapeamento de roles lê apenas `resource_access.enterprise-rag-api.roles`.
 - Gestão de documentos recebe `tenant_id` como UUID do JWT validado, nunca do body/query/header informado pelo cliente. Consultas de documento sempre filtram tenant e ID.
+- Cada versão cria um job `PENDING` em `ingestion_jobs` na mesma transação da versão. Esse outbox durável permite que o serviço AI recupere tarefas pendentes mesmo se Redis ou FastAPI estiver indisponível na confirmação do upload. Spring chama a API interna para despacho imediato; Celery Beat reconcilia jobs não publicados e leases expirados.
+- O serviço AI não recebe identidade do usuário final nem escolhe tenant a partir do conteúdo. Java envia apenas o ID determinístico do job usando bearer de serviço; o worker carrega tenant, versão, checksum e chave MinIO do registro PostgreSQL.
 
 ## Referências de compatibilidade
 

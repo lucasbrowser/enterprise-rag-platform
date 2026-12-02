@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.enterprise.rag.modules.documents.application.DocumentErrors.InvalidUpload;
 import com.enterprise.rag.modules.documents.application.DocumentErrors.StorageFailure;
 import com.enterprise.rag.modules.documents.application.DocumentManagementService;
+import com.enterprise.rag.modules.documents.application.DocumentIngestionDispatcher;
 import com.enterprise.rag.modules.documents.application.DocumentRepository;
 import com.enterprise.rag.modules.documents.application.DocumentStorage;
 import com.enterprise.rag.modules.documents.domain.DocumentVersion;
@@ -26,9 +27,10 @@ class DocumentManagementServiceTests {
 
     private final DocumentRepository repository = mock(DocumentRepository.class);
     private final DocumentStorage storage = mock(DocumentStorage.class);
+    private final DocumentIngestionDispatcher ingestionDispatcher = mock(DocumentIngestionDispatcher.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-30T00:00:00Z"), ZoneOffset.UTC);
     private final DocumentManagementService service = new DocumentManagementService(
-            repository, storage, clock, 1024);
+            repository, storage, ingestionDispatcher, clock, 1024);
 
     @Test
     void storesChecksumMetadataAfterSuccessfulObjectUpload() {
@@ -44,6 +46,7 @@ class DocumentManagementServiceTests {
         assertThat(saved.tenantId()).isEqualTo(tenantId);
         verify(storage).put(saved.objectKey(), content, "text/plain");
         verify(repository).createDocument(saved);
+        verify(ingestionDispatcher).dispatch(saved.ingestionJobId());
     }
 
     @Test

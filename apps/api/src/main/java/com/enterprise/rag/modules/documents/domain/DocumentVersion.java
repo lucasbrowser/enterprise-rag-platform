@@ -1,6 +1,7 @@
 package com.enterprise.rag.modules.documents.domain;
 
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 public record DocumentVersion(
@@ -14,4 +15,9 @@ public record DocumentVersion(
         String objectKey,
         Instant createdAt,
         String createdBy) {
+
+    public UUID ingestionJobId() {
+        String key = tenantId + ":" + documentId + ":" + versionNumber + ":" + checksumSha256;
+        return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+    }
 }

@@ -96,6 +96,14 @@ public class JdbcDocumentRepository implements DocumentRepository {
                 """, version.documentId(), version.tenantId(), version.versionNumber(), version.fileName(),
                 version.contentType(), version.sizeBytes(), version.checksumSha256(), version.objectKey(),
                 Timestamp.from(version.createdAt()), version.createdBy());
+        jdbcTemplate.update("""
+                INSERT INTO ingestion_jobs (
+                    id, tenant_id, document_id, version_number, checksum_sha256,
+                    status, attempts, created_at, updated_at, next_attempt_at
+                ) VALUES (?, ?, ?, ?, ?, 'PENDING', 0, ?, ?, ?)
+                """, version.ingestionJobId(), version.tenantId(), version.documentId(),
+                version.versionNumber(), version.checksumSha256(), Timestamp.from(version.createdAt()),
+                Timestamp.from(version.createdAt()), Timestamp.from(version.createdAt()));
     }
 
     private static final RowMapper<DocumentVersion> DOCUMENT_VERSION_MAPPER =

@@ -1,6 +1,11 @@
 from fastapi import FastAPI
 
+from app.api.ingestion import router as ingestion_router
+from app.core.logging import configure_logging
+
+configure_logging()
 app = FastAPI(title="Enterprise RAG AI Service", version="0.1.0")
+app.include_router(ingestion_router)
 
 
 @app.get("/health", tags=["operations"])
