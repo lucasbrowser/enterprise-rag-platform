@@ -7,12 +7,14 @@ Este documento descreve o estado atual e as próximas responsabilidades do pipel
 3. **Extração T-04:** worker carrega metadados confiáveis do PostgreSQL e o objeto do MinIO; `PyPDFLoader` e `TextLoader` extraem PDF textual e TXT UTF-8. PDF sem texto falha sem gerar vetor vazio.
 4. **Normalização e chunking T-04:** reduz espaços horizontais excedentes, normaliza quebras mantendo parágrafos e divide por 800 tokens com overlap 120, configuráveis, preservando página e sequência.
 5. **Embedding e indexação T-04:** `text-embedding-3-small` gera vetores de 1536 dimensões; chunks e vetores são substituídos atomicamente no PostgreSQL/pgvector e ligados ao tenant/documento/versão/checksum.
-6. **Consulta T-07:** validar identidade e escopo; recuperar somente dados autorizados; aplicar ranking e limites.
+6. **Busca semântica T-05:** Java autentica e deriva tenant do JWT; chama API interna autenticada. Python gera embedding com `text-embedding-3-small`/1536 e busca por cosseno em pgvector, somente na versão atual, ativa e processada do tenant, com filtros opcionais de documento e MIME. Retorna chunks ordenados, score e latências, sem documentos completos.
 7. **Geração T-08:** separar instruções confiáveis de conteúdo recuperado, gerar resposta e referências.
 8. **Avaliação T-09:** medir latência, erros, modelo, consumo, qualidade e IDs de fontes sem registrar texto sensível.
 
 ## Requisitos transversais
 
-Idempotência, versionamento de pipeline/modelo, timeouts, limites de token, tratamento de documentos maliciosos, isolamento por tenant, deleção propagada e avaliação de qualidade/segurança. Contratos e políticas detalhadas serão definidos com as tarefas funcionais.
+Idempotência, versionamento de pipeline/modelo, timeouts, limites de token, tratamento de documentos maliciosos, isolamento por tenant, deleção propagada e avaliação de qualidade/segurança. Contratos funcionais iniciais estão em `docs/api-contracts.md`; OCR, busca híbrida, reranking e geração de resposta permanecem em etapas futuras.
 
-Jobs usam estados `PENDING`, `PROCESSING`, `COMPLETED` e `FAILED`, tentativas limitadas com backoff exponencial e reconciliação de leases expirados. O registro guarda páginas, chunks, modelo, duração e erro categorizado; tokens permanecem nulos quando o SDK do provedor não entrega essa métrica. Conteúdo de documentos não vai para logs. OCR, DOCX/XLSX, retrieval e resposta a perguntas ficam fora desta etapa.
+Jobs usam estados `PENDING`, `PROCESSING`, `COMPLETED` e `FAILED`, tentativas limitadas com backoff exponencial e reconciliação de leases expirados. O registro guarda páginas, chunks, modelo, duração e erro categorizado; tokens permanecem nulos quando o SDK do provedor não entrega essa métrica. Conteúdo de documentos não vai para logs. OCR, DOCX/XLSX, busca híbrida, reranking, expansão de consultas e resposta a perguntas ficam fora desta etapa.
+
+Busca cosseno retorna similaridade `1 - (embedding <=> query_embedding)`, aplica `topK` (1–50) e threshold antes da ordenação/limite. Mede latência de embedding, SQL e total. Precision@K, Recall@K, MRR e Hit Rate@K estão implementadas para avaliação offline; `apps/ai-service/evaluation/golden-set.json` é sintético e não representa a qualidade sobre corpus de produção.

@@ -18,7 +18,7 @@ Keycloak issues identity tokens; Java validates them and enforces access.
 - **Application:** casos de uso, portas e coordenação transacional.
 - **Domain:** entidades, invariantes e políticas puras, sem dependência de framework.
 - **Infrastructure:** persistência, clientes externos, mensageria e configuração técnica.
-- **AI service:** API interna e pipeline de ingestão; recebe jobs duráveis do módulo `documents`, processa conteúdo no worker Celery e persiste chunks/vetores versionados no PostgreSQL/pgvector.
+- **AI service:** APIs internas de ingestão e busca semântica; recebe jobs duráveis do módulo `documents`, processa conteúdo no worker Celery e persiste chunks/vetores versionados no PostgreSQL/pgvector. Busca recebe tenant confiável propagado pela API Java e mantém os filtros relacionais junto à consulta vetorial.
 - **Web:** aplicação Angular consumidora de APIs públicas, sem acesso direto a dados ou serviços internos.
 
 Os pacotes por módulo devem evitar dependências cruzadas em implementações. Comunicação entre módulos Java ocorre por interfaces/casos de uso públicos do módulo. O módulo `documents` implementa gestão de metadados/versionamento em PostgreSQL e binários em MinIO; seus pacotes `domain`, `application`, `infrastructure` e `presentation` seguem essas fronteiras.
@@ -47,4 +47,4 @@ Java 21 e Spring Boot 4.2.0; Python 3.12+ e FastAPI; Angular 22 / TypeScript 6; 
 
 ## Pendências de evolução
 
-Definir contratos REST e política de versionamento; escolher estratégia de migrações; documentar decisões de rede e autenticação serviço a serviço; definir observabilidade, limites e sizing após os primeiros casos de uso.
+Os contratos funcionais iniciais de documentos, ingestão e busca estão em `docs/api-contracts.md`, com migrações via Flyway e autenticação interna bearer. Permanecem pendentes observabilidade completa, limites operacionais calibrados e sizing após uso com corpus representativo.

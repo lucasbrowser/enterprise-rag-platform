@@ -24,7 +24,9 @@ Exclusão é lógica: grava `deleted_at`, oculta todas as versões das rotas e m
 
 A migração `V2__create_document_ingestion_pipeline.sql` adiciona `ingestion_jobs` e `document_chunks`. Java cria o job `PENDING` na mesma transação que registra cada versão. O serviço AI atualiza estado, tentativas, horários, duração, páginas, chunks e modelo; Flyway continua sendo a única fonte de criação do esquema. A chave do job é determinística por tenant, documento, versão e SHA-256, com constraint única por versão/checksum.
 
-`document_chunks` guarda índice sequencial, página original, texto normalizado, checksum da origem, versão do pipeline/modelo e embedding `vector(1536)`. A restrição única por tenant/documento/versão/índice e a substituição em transação tornam reprocessamento atômico e idempotente. Índice HNSW cosseno prepara busca futura; nenhuma consulta de retrieval foi incluída. Conteúdo integral e binários não ficam em `ingestion_jobs`.
+`document_chunks` guarda índice sequencial, página original, texto normalizado, checksum da origem, versão do pipeline/modelo e embedding `vector(1536)`. A restrição única por tenant/documento/versão/índice e substituição em transação tornam reprocessamento atômico e idempotente. A busca usa `embedding <=> query_vector` (distância cosseno), compatível com `ix_document_chunks_embedding_cosine` (`vector_cosine_ops`), e score `1 - distância`. HNSW executa busca aproximada; `hnsw.iterative_scan='strict_order'` ajuda quando filtros relacionais descartam candidatos. A consulta restringe tenant, documento/MIME opcionais, versão atual, documento ativo e job concluído/checksum correspondente. O índice não é parcial por tenant; filtros relacionais ocorrem na mesma SQL.
+
+O schema atual não contém entidade de base de conhecimento, metadados arbitrários nem ACL individual. `tenant_id` representa a empresa e a política atual é tenant-wide, conforme o módulo de documentos. Filtros/permissões mais finos dependem de modelagem posterior; não são simulados por parâmetros de cliente.
 
 ## Local
 

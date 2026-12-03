@@ -1,0 +1,17 @@
+[
+  {
+    "query": "Como solicitar férias anuais?",
+    "paraphrases": ["Qual é o procedimento para tirar férias?", "Como faço para agendar meu período de descanso?"],
+    "expected_chunk_ids": ["fixture:leave-policy:chunk-01"]
+  },
+  {
+    "query": "Qual é o prazo para reembolso de despesas?",
+    "paraphrases": ["Em quanto tempo recebo o ressarcimento?", "Quando a empresa devolve gastos de viagem?"],
+    "expected_chunk_ids": ["fixture:expense-policy:chunk-03"]
+  },
+  {
+    "query": "Como reportar um incidente de segurança?",
+    "paraphrases": ["Onde comunicar uma possível violação?", "Qual canal usar para avisar sobre vazamento de dados?"],
+    "expected_chunk_ids": ["fixture:security-policy:chunk-02"]
+  }
+]
