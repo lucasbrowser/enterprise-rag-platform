@@ -6,6 +6,7 @@
 - Leia a documentação relevante em `docs/` antes de alterar arquitetura ou contratos.
 - Trabalhe incrementalmente: inspecione, implemente o menor recorte coerente, valide e documente pendências. Não antecipe funcionalidades de tarefas futuras.
 - Não introduza funcionalidade de negócio durante a fundação.
+- Para tarefas relevantes do Codex, consulte [Blueprint de Harness Engineering](docs/engineering/codex-harness-engineering-blueprint.md), aplique os quality gates pertinentes e reporte evidências e limitações. Use o contrato em `docs/engineering/task-contract-template.md` ao preparar novas tarefas.
 
 ## Arquitetura
 
