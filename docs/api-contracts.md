@@ -11,7 +11,7 @@
 
 ## Estado inicial
 
-As rotas funcionais documentadas abaixo cobrem documentos e busca. Spring Actuator expõe `/actuator/health` sem autenticação; demais rotas Actuator são negadas. Rotas sob `/api/v1/**` requerem Bearer access token emitido pelo issuer configurado, com `aud` contendo `enterprise-rag-api`. `/api/v1/admin/**` requer também a role de client `platform-admin`. FastAPI expõe `/health` e `/docs` para desenvolvimento. Não considerar `/docs` endpoint público de produção.
+As rotas funcionais documentadas abaixo cobrem documentos, busca e respostas RAG. Spring Actuator expõe `/actuator/health` sem autenticação; demais rotas Actuator são negadas. Rotas sob `/api/v1/**` requerem Bearer access token emitido pelo issuer configurado, com `aud` contendo `enterprise-rag-api`. `/api/v1/admin/**` requer também a role de client `platform-admin`. FastAPI expõe `/health` e `/docs` para desenvolvimento. Não considerar `/docs` endpoint público de produção.
 
 ### Provisionamento local OIDC
 
@@ -62,5 +62,60 @@ A API exige JWT validado e `tenant_id` UUID; tenant nunca é aceito no corpo. Ex
 `documentIds` e `contentTypes` são filtros opcionais; `topK` aceita 1–50 (padrão 5) e `threshold` aceita similaridade cosseno -1 a 1 (padrão 0). A resposta traz `chunkId`, `documentId`, `documentVersionId` (composição documento:versão, pois não há ID próprio de versão), `documentName`, página, índice, texto, score e latências de embedding, SQL e total. Tenant não é retornado. Nenhum resultado retorna lista vazia.
 
 Java chama `POST /internal/v1/search` com bearer de serviço, tenant obtido do JWT e filtros. FastAPI exige o mesmo bearer interno usado para ingestão. A consulta limita tenant, documento/tipo opcional, versão atual, documento ativo e job concluído com checksum correspondente. Falhas temporárias do provider ou PostgreSQL retornam `503` com `Retry-After`; similaridade é ranking, não garantia de relevância factual.
+
+### Respostas fundamentadas (`POST /api/v1/rag/answers`)
+
+Java exige JWT válido com `tenant_id` UUID, deriva o tenant do token e não aceita esse campo no corpo público. Request:
+
+```json
+{
+  "question": "Qual é o prazo de retenção?",
+  "documentIds": ["2d50034d-2c9f-4cdf-98de-cda22a1542ab"],
+  "contentTypes": ["application/pdf"],
+  "topK": 5,
+  "threshold": 0.25
+}
+```
+
+`documentIds`, `contentTypes`, `topK` e `threshold` seguem os mesmos limites/defaults da busca semântica. Resposta `200` inclui `executionId`, `answer`, `status`, `citations` e `metrics`. Cada citação contém `sourceId`, IDs do chunk/documento/versão, nome, página, índice e score; os metadados vêm exclusivamente dos resultados T-05. `metrics` inclui tempos de retrieval/contexto/geração/total, contagens de fontes, versão do prompt, modelo e tokens quando fornecidos pelo provedor. Estados de sucesso: `ANSWERED`, `INSUFFICIENT_EVIDENCE` e `NO_RESULTS`. Resposta factual requer citação validada. Sem resultados, o modelo não é chamado. Falha de provedor/infraestrutura retorna `503` com detalhe sanitizado.
+
+Exemplo de resposta:
+
+```json
+{
+  "executionId": "0f2704f4-041f-4d22-a195-a2db278ee641",
+  "answer": "O prazo documentado é de sete anos [S1].",
+  "status": "ANSWERED",
+  "citations": [
+    {
+      "sourceId": "S1",
+      "chunkId": "91b220aa-110e-4a20-88a3-aef5ac53d435",
+      "documentId": "2d50034d-2c9f-4cdf-98de-cda22a1542ab",
+      "documentVersionId": "2d50034d-2c9f-4cdf-98de-cda22a1542ab:3",
+      "documentName": "Retention Policy",
+      "pageNumber": 12,
+      "chunkIndex": 4,
+      "similarityScore": 0.91
+    }
+  ],
+  "metrics": {
+    "retrievalMs": 12.4,
+    "contextBuildMs": 1.2,
+    "generationMs": 340.6,
+    "totalMs": 355.1,
+    "retrievedSourceCount": 5,
+    "usedSourceCount": 4,
+    "citedSourceCount": 1,
+    "model": "configured-chat-model",
+    "promptVersion": "1",
+    "inputTokens": 620,
+    "outputTokens": 45
+  }
+}
+```
+
+Java encaminha a solicitação ao endpoint interno `POST /internal/v1/rag/answers` com bearer de serviço e `tenantId` derivado do JWT. O endpoint FastAPI não é uma API pública e usa a mesma autenticação interna. Internamente, ele reutiliza a busca T-05, sem segunda consulta vetorial. Falhas de provedor retornam `503` e `Retry-After: 2`; conteúdo documental, pergunta, API key e tokens nunca são registrados nos logs.
+
+O fluxo é stateless e não cria histórico de conversa. O contexto usa referências temporárias `[S1]` etc.; nomes/páginas enviados pelo modelo não são aceitos como metadados. Citações desconhecidas ou inconsistentes produzem estado controlado `PROCESSING_ERROR`, resposta sanitizada e nenhuma fonte (`200` com status da execução); falhas de infraestrutura retornam `503`.
 
 Mudanças aditivas são preferidas; remoções e mudanças semânticas exigem versão/planejamento de migração. Manter exemplos e testes de contrato junto às especificações quando endpoints forem adicionados.

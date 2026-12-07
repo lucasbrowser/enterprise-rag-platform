@@ -12,4 +12,4 @@ Antes de iniciar T-06 a T-10:
 4. Implemente apenas a etapa autorizada, mantendo isolamento multi-tenant e segurança como requisitos transversais.
 5. Atualize documentação/contratos junto ao comportamento e relate evidências e bloqueios.
 
-Os arquivos atuais tratam T-06 embeddings/indexação, T-07 retrieval, T-08 geração, T-09 observabilidade/avaliação e T-10 prontidão de produção. O roadmap descrito no Blueprint menciona RAG Engine, LangGraph e gestão de conversas, tópicos que não estão refletidos integralmente nesses prompts. Antes de cada execução, alinhe o prompt à etapa pretendida. Esses tópicos não são implementados por este README e não devem ser antecipados.
+Os prompts atuais tratam T-06 RAG Engine, T-07 retrieval, T-08 geração, T-09 observabilidade/avaliação e T-10 prontidão de produção. T-07 se sobrepõe ao retrieval T-05 e T-08 à geração stateless inicial implementada em T-06; alinhe os escopos antes dessas execuções. LangGraph e gestão completa de conversas não fazem parte do prompt T-06 e não são implementados por este README.

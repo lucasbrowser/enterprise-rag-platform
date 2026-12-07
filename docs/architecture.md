@@ -18,7 +18,7 @@ Keycloak issues identity tokens; Java validates them and enforces access.
 - **Application:** casos de uso, portas e coordenação transacional.
 - **Domain:** entidades, invariantes e políticas puras, sem dependência de framework.
 - **Infrastructure:** persistência, clientes externos, mensageria e configuração técnica.
-- **AI service:** APIs internas de ingestão e busca semântica; recebe jobs duráveis do módulo `documents`, processa conteúdo no worker Celery e persiste chunks/vetores versionados no PostgreSQL/pgvector. Busca recebe tenant confiável propagado pela API Java e mantém os filtros relacionais junto à consulta vetorial.
+- **AI service:** APIs internas de ingestão, busca semântica e respostas fundamentadas; recebe jobs duráveis do módulo `documents`, processa conteúdo no worker Celery e persiste chunks/vetores versionados no PostgreSQL/pgvector. A busca é responsável pela recuperação e filtros relacionais; o RAG Engine a reutiliza para construir contexto, gerar e validar referências. Ambos recebem tenant confiável propagado pela API Java.
 - **Web:** aplicação Angular consumidora de APIs públicas, sem acesso direto a dados ou serviços internos.
 
 Os pacotes por módulo devem evitar dependências cruzadas em implementações. Comunicação entre módulos Java ocorre por interfaces/casos de uso públicos do módulo. O módulo `documents` implementa gestão de metadados/versionamento em PostgreSQL e binários em MinIO; seus pacotes `domain`, `application`, `infrastructure` e `presentation` seguem essas fronteiras.
@@ -38,6 +38,7 @@ Java 21 e Spring Boot 4.2.0; Python 3.12+ e FastAPI; Angular 22 / TypeScript 6; 
 - Gestão de documentos recebe `tenant_id` como UUID do JWT validado, nunca do body/query/header informado pelo cliente. Consultas de documento sempre filtram tenant e ID.
 - Cada versão cria um job `PENDING` em `ingestion_jobs` na mesma transação da versão. Esse outbox durável permite que o serviço AI recupere tarefas pendentes mesmo se Redis ou FastAPI estiver indisponível na confirmação do upload. Spring chama a API interna para despacho imediato; Celery Beat reconcilia jobs não publicados e leases expirados.
 - O serviço AI não recebe identidade do usuário final nem escolhe tenant a partir do conteúdo. Java envia apenas o ID determinístico do job usando bearer de serviço; o worker carrega tenant, versão, checksum e chave MinIO do registro PostgreSQL.
+- O módulo Java `rag` mantém a API pública e encaminha perguntas ao endpoint interno Python autenticado. O RAG Engine é stateless e delega retrieval ao componente T-05; não cria persistência de conversa nem duplica consulta vetorial, autorização ou geração de embeddings.
 
 ## Referências de compatibilidade
 

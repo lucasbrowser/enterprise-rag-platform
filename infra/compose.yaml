@@ -133,6 +133,7 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
       MINIO_BUCKET: documents
       OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}
+      AI_LLM_MODEL: ${AI_LLM_MODEL:-}
     ports:
       - "127.0.0.1:${AI_SERVICE_PORT:-8000}:8000"
     depends_on:

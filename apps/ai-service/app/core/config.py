@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     openai_api_key: str = Field(default="", validation_alias="OPENAI_API_KEY")
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: Literal[1536] = 1536
+    llm_model: str = ""
+    llm_timeout_seconds: float = Field(default=30.0, gt=0)
+    llm_max_retries: int = Field(default=1, ge=0, le=3)
+    llm_max_output_tokens: int = Field(default=800, ge=1)
+    llm_temperature: float = Field(default=0.0, ge=0, le=2)
+    rag_max_context_tokens: int = Field(default=6000, ge=1)
     chunk_size_tokens: int = 800
     chunk_overlap_tokens: int = 120
     max_document_bytes: int = 10 * 1024 * 1024

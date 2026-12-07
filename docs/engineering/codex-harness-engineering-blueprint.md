@@ -100,9 +100,9 @@ Use [`task-contract-template.md`](task-contract-template.md) para especificar tr
 
 Para T-06 a T-10, este Blueprint fornece guardrails, não autorização para antecipar escopo:
 
-- Os prompts atualmente encontrados são T-06 Embeddings and Indexing, T-07 Retrieval, T-08 Answer Generation, T-09 Observability and Evaluation e T-10 Production Readiness.
-- O enunciado desta etapa também descreve T-06 como RAG Engine, T-07 como LangGraph, T-08 como Conversation Management, T-09 como Evaluation Framework e T-10 como Observability/produção. Esses nomes/escopos não correspondem integralmente aos prompts atuais (LangGraph e Conversation Management não aparecem neles). Resolva essa divergência no prompt da etapa correspondente antes de executá-la; não a resolva introduzindo trabalho antecipado aqui.
-- Ao executar T-06, preserve modelo, dimensão, versionamento e isolamento atuais; em retrieval, preserve contratos e autorização e não presuma ACL/base de conhecimento inexistente; em geração, trate documentos como não confiáveis; em avaliação, não alegue qualidade de produção com golden set sintético; em observabilidade/produção, proteja conteúdo e segredos com limites operacionais verificáveis.
+- O prompt T-06 atualmente presente é `T-06-rag-engine.md`; T-07 é Retrieval, T-08 Answer Generation, T-09 Observability and Evaluation e T-10 Production Readiness.
+- Roadmaps anteriores mencionaram LangGraph e Conversation Management em T-07/T-08, mas os prompts atuais não os descrevem. T-07 também se sobrepõe à recuperação já criada em T-05, e T-08 se sobrepõe à geração stateless inicial entregue por T-06. Alinhe esses prompts antes de executá-los para evitar duplicação; não antecipe LangGraph/conversas nesta etapa.
+- Ao evoluir RAG, preserve modelo, dimensão, versionamento e isolamento atuais; mantenha retrieval e autorização em seus componentes existentes e não presuma ACL/base de conhecimento inexistente; trate documentos como não confiáveis; em avaliação, não alegue qualidade de produção com golden set sintético; em observabilidade/produção, proteja conteúdo e segredos com limites operacionais verificáveis.
 
 Não implementar nenhuma dessas capacidades enquanto se prepara uma tarefa anterior ou documental.
 

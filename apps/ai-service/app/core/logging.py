@@ -16,6 +16,18 @@ class JsonLogFormatter(logging.Formatter):
         "attempt",
         "delay_seconds",
         "error_type",
+        "rag_execution_id",
+        "rag_status",
+        "retrieval_elapsed_ms",
+        "context_build_elapsed_ms",
+        "generation_elapsed_ms",
+        "total_elapsed_ms",
+        "retrieved_source_count",
+        "used_source_count",
+        "cited_source_count",
+        "llm_model",
+        "input_tokens",
+        "output_tokens",
     )
 
     def format(self, record: logging.LogRecord) -> str:
