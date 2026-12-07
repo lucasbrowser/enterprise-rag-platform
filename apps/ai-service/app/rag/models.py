@@ -20,6 +20,14 @@ class RagStatus(StrEnum):
     PROCESSING_ERROR = "PROCESSING_ERROR"
 
 
+class RagNodeMetric(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    node: str
+    status: Literal["COMPLETED", "SKIPPED", "FAILED"]
+    duration_ms: float = Field(ge=0)
+
+
 class RagRequest(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
@@ -47,6 +55,14 @@ class RagMetrics(BaseModel):
     prompt_version: str
     input_tokens: int | None = None
     output_tokens: int | None = None
+    node_metrics: list[RagNodeMetric] = Field(default_factory=list)
+    transition_count: int = 0
+    retrieval_attempt_count: int = 0
+    llm_call_count: int = 0
+    evidence_assessment: Literal["SUFFICIENT", "INSUFFICIENT", "NO_RESULTS"] | None = None
+    citation_validation: Literal["VALID", "INVALID", "NOT_RUN"] = "NOT_RUN"
+    final_status: RagStatus | None = None
+    failure_stage: str | None = None
 
 
 class RagCitation(BaseModel):

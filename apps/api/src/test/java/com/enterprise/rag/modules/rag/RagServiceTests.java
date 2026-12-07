@@ -23,7 +23,26 @@ class RagServiceTests {
                 "Grounded answer [S1].",
                 RagClient.RagStatus.ANSWERED,
                 List.of(),
-                new RagClient.RagMetrics(1, 2, 3, 6, 1, 1, 1, "model", "1", 10, 5));
+                new RagClient.RagMetrics(
+                        1,
+                        2,
+                        3,
+                        6,
+                        1,
+                        1,
+                        1,
+                        "model",
+                        "1",
+                        10,
+                        5,
+                        List.of(new RagClient.RagNodeMetric("retrieve", "COMPLETED", 1)),
+                        2,
+                        1,
+                        1,
+                        "SUFFICIENT",
+                        "VALID",
+                        "ANSWERED",
+                        null));
         RagService service = new RagService(request -> {
             captured[0] = request;
             return expected;

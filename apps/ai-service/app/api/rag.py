@@ -40,7 +40,22 @@ def answer_question(
     _: None = Depends(require_internal_service),
 ) -> RagResponse | JSONResponse:
     try:
-        return RagOrchestrator().answer(request)
+        response = RagOrchestrator().answer(request)
+        if response.metrics.failure_stage:
+            logger.warning(
+                "RAG workflow stage failed",
+                extra={
+                    "rag_execution_id": str(response.execution_id),
+                    "rag_status": response.status.value,
+                    "rag_failure_stage": response.metrics.failure_stage,
+                },
+            )
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content=response.model_dump(mode="json", by_alias=True),
+                headers={"Retry-After": "2"},
+            )
+        return response
     except RagProviderUnavailable as error:
         logger.warning("RAG model provider unavailable error_type=%s", type(error).__name__)
         return _failure(

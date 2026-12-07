@@ -25,3 +25,23 @@ def test_embedding_provider_rejects_wrong_dimension(monkeypatch) -> None:
 
     with pytest.raises(ValueError, match="invalid dimensions"):
         provider.embed_documents(["safe test content"])
+
+
+def test_embedding_provider_uses_bounded_request_timeout(monkeypatch) -> None:
+    captured = {}
+
+    class FakeOpenAIEmbeddings:
+        def __init__(self, **kwargs) -> None:
+            captured.update(kwargs)
+
+    monkeypatch.setattr(
+        embeddings,
+        "get_settings",
+        lambda: Settings(openai_api_key="test-key", embedding_timeout_seconds=8),
+    )
+    monkeypatch.setattr(embeddings, "OpenAIEmbeddings", FakeOpenAIEmbeddings)
+
+    embeddings.OpenAIEmbeddingProvider()
+
+    assert captured["request_timeout"] == 8
+    assert captured["max_retries"] == 2

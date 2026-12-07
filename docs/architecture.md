@@ -38,7 +38,7 @@ Java 21 e Spring Boot 4.2.0; Python 3.12+ e FastAPI; Angular 22 / TypeScript 6; 
 - Gestão de documentos recebe `tenant_id` como UUID do JWT validado, nunca do body/query/header informado pelo cliente. Consultas de documento sempre filtram tenant e ID.
 - Cada versão cria um job `PENDING` em `ingestion_jobs` na mesma transação da versão. Esse outbox durável permite que o serviço AI recupere tarefas pendentes mesmo se Redis ou FastAPI estiver indisponível na confirmação do upload. Spring chama a API interna para despacho imediato; Celery Beat reconcilia jobs não publicados e leases expirados.
 - O serviço AI não recebe identidade do usuário final nem escolhe tenant a partir do conteúdo. Java envia apenas o ID determinístico do job usando bearer de serviço; o worker carrega tenant, versão, checksum e chave MinIO do registro PostgreSQL.
-- O módulo Java `rag` mantém a API pública e encaminha perguntas ao endpoint interno Python autenticado. O RAG Engine é stateless e delega retrieval ao componente T-05; não cria persistência de conversa nem duplica consulta vetorial, autorização ou geração de embeddings.
+- O módulo Java `rag` mantém a API pública e encaminha perguntas ao endpoint interno Python autenticado. O RAG Engine usa LangGraph para orquestração determinística stateless e delega retrieval ao componente T-05; não cria persistência de conversa nem duplica consulta vetorial, autorização ou geração de embeddings.
 
 ## Referências de compatibilidade
 

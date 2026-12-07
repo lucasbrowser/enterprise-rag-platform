@@ -19,4 +19,6 @@ Quando o próprio Maven é executado dentro de um container conectado ao socket 
 
 O RAG Engine usa fakes para busca/LLM nos testes unitários: valida caminho sem resultados, evidência insuficiente, timeout/falha controlada, referências válidas/inválidas, metadados resolvidos de T-05, limite/deduplicação de contexto, conteúdo com prompt injection e autenticação interna. Testes Java verificam que somente o tenant derivado do JWT é encaminhado e que os limites default permanecem os de T-05. Esses testes não fazem chamadas pagas ao provedor.
 
+O workflow LangGraph é validado com fakes determinísticos, sem provider pago e sem checkpointer. Testes cobrem conditional edges de evidência, status de nós, tentativas/chamadas limitadas, falhas sanitizadas, tenant preservado e estado distinto por execução. Para Maven em container no Docker Desktop, aplique o `TESTCONTAINERS_HOST_OVERRIDE` documentado acima.
+
 O golden set em `apps/ai-service/evaluation/golden-set.json` é sintético e precisa ser associado a chunks de corpus real antes de interpretar métricas de qualidade. A API mede latência de embedding/SQL/total; execute `EXPLAIN (ANALYZE, BUFFERS)` sobre corpus representativo para avaliar plano, linhas examinadas e seletividade. O ambiente local pequeno não valida sizing ou latência de produção.

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from app.api import rag as rag_api
 from app.core import security
 from app.core.config import Settings
+from app.ingestion.embeddings.provider import EmbeddingUnavailable
 from app.main import app
 from app.rag.citations import CitationValidator
 from app.rag.context import ContextBuilder
@@ -88,6 +89,22 @@ def test_answer_uses_t05_search_and_resolves_citation_from_original_result() -> 
     assert response.metrics.model == "fake-chat-model"
     assert response.metrics.input_tokens == 30
     assert response.metrics.output_tokens == 10
+    assert response.metrics.retrieval_attempt_count == 1
+    assert response.metrics.llm_call_count == 1
+    assert response.metrics.evidence_assessment == "SUFFICIENT"
+    assert response.metrics.citation_validation == "VALID"
+    assert response.metrics.final_status == RagStatus.ANSWERED
+    assert response.metrics.transition_count == 7
+    assert [metric.node for metric in response.metrics.node_metrics] == [
+        "initialize",
+        "retrieve",
+        "assess_evidence",
+        "build_context",
+        "generate_answer",
+        "validate_citations",
+        "finalize",
+    ]
+    assert all(metric.status == "COMPLETED" for metric in response.metrics.node_metrics)
 
 
 def test_no_results_returns_without_calling_the_llm() -> None:
@@ -97,6 +114,12 @@ def test_no_results_returns_without_calling_the_llm() -> None:
 
     assert response.status == RagStatus.NO_RESULTS
     assert response.citations == []
+    assert response.metrics.evidence_assessment == "NO_RESULTS"
+    assert response.metrics.llm_call_count == 0
+    assert response.metrics.citation_validation == "NOT_RUN"
+    assert {metric.node: metric.status for metric in response.metrics.node_metrics}[
+        "generate_answer"
+    ] == "SKIPPED"
 
 
 def test_model_can_return_insufficient_evidence_without_citations() -> None:
@@ -112,6 +135,183 @@ def test_model_can_return_insufficient_evidence_without_citations() -> None:
     assert response.status == RagStatus.INSUFFICIENT_EVIDENCE
     assert response.citations == []
     assert "não fornecem evidências suficientes" in response.answer
+    assert response.metrics.citation_validation == "NOT_RUN"
+
+
+def test_empty_context_does_not_call_provider() -> None:
+    result = make_result()
+    builder = ContextBuilder(max_tokens=1, token_counter=lambda _text: 2)
+    rag = RagOrchestrator(
+        search_service=FakeSearch([result]),
+        context_builder=builder,
+        provider_factory=lambda: pytest.fail("Provider must not run without usable context."),
+    )
+
+    response = rag.answer(make_request())
+
+    assert response.status == RagStatus.INSUFFICIENT_EVIDENCE
+    assert response.metrics.evidence_assessment == "INSUFFICIENT"
+    assert response.metrics.llm_call_count == 0
+
+
+def test_retrieval_failure_is_controlled_and_does_not_call_provider() -> None:
+    class FailingSearch:
+        def search(self, *_args):
+            raise RuntimeError("private database detail")
+
+    rag = RagOrchestrator(search_service=FailingSearch(), provider_factory=lambda: pytest.fail())
+
+    response = rag.answer(make_request())
+
+    assert response.status == RagStatus.PROCESSING_ERROR
+    assert response.answer == "RAG processing is temporarily unavailable."
+    assert response.metrics.failure_stage == "retrieve"
+    assert response.metrics.retrieval_attempt_count == 1
+    assert "private database detail" not in response.answer
+    assert {metric.node: metric.status for metric in response.metrics.node_metrics}[
+        "retrieve"
+    ] == "FAILED"
+
+
+def test_embedding_provider_failure_preserves_provider_status() -> None:
+    class FailingSearch:
+        def search(self, *_args):
+            raise EmbeddingUnavailable("private provider detail")
+
+    rag = RagOrchestrator(search_service=FailingSearch(), provider_factory=lambda: pytest.fail())
+
+    response = rag.answer(make_request())
+
+    assert response.status == RagStatus.PROVIDER_UNAVAILABLE
+    assert response.metrics.failure_stage == "retrieve"
+    assert response.metrics.final_status == RagStatus.PROVIDER_UNAVAILABLE
+
+
+def test_context_builder_failure_is_controlled() -> None:
+    class FailingContextBuilder:
+        def build(self, _results):
+            raise RuntimeError("private context detail")
+
+    rag = RagOrchestrator(
+        search_service=FakeSearch([make_result()]),
+        context_builder=FailingContextBuilder(),
+        provider_factory=lambda: pytest.fail(),
+    )
+
+    response = rag.answer(make_request())
+
+    assert response.status == RagStatus.PROCESSING_ERROR
+    assert response.metrics.failure_stage == "build_context"
+    assert response.metrics.llm_call_count == 0
+
+
+def test_provider_initialization_failure_is_controlled_without_llm_call() -> None:
+    def unavailable_provider():
+        raise RagProviderUnavailable("private provider configuration")
+
+    rag = RagOrchestrator(
+        search_service=FakeSearch([make_result()]), provider_factory=unavailable_provider
+    )
+
+    response = rag.answer(make_request())
+
+    assert response.status == RagStatus.PROVIDER_UNAVAILABLE
+    assert response.metrics.failure_stage == "generate_answer"
+    assert response.metrics.llm_call_count == 0
+
+
+def test_provider_timeout_and_unavailability_are_controlled() -> None:
+    class FailingProvider:
+        def generate(self, *_args):
+            raise RagProviderUnavailable("private timeout detail")
+
+    rag = RagOrchestrator(
+        search_service=FakeSearch([make_result()]), provider_factory=FailingProvider
+    )
+
+    response = rag.answer(make_request())
+
+    assert response.status == RagStatus.PROVIDER_UNAVAILABLE
+    assert response.metrics.failure_stage == "generate_answer"
+    assert response.metrics.llm_call_count == 1
+    assert response.answer == "RAG processing is temporarily unavailable."
+
+
+def test_unexpected_generation_failure_is_controlled() -> None:
+    class FailingProvider:
+        def generate(self, *_args):
+            raise RuntimeError("private node detail")
+
+    rag = RagOrchestrator(
+        search_service=FakeSearch([make_result()]), provider_factory=FailingProvider
+    )
+
+    response = rag.answer(make_request())
+
+    assert response.status == RagStatus.PROCESSING_ERROR
+    assert response.metrics.failure_stage == "generate_answer"
+    assert response.metrics.llm_call_count == 1
+    assert "private node detail" not in response.answer
+
+
+def test_citation_validator_failure_is_controlled() -> None:
+    class FailingCitationValidator:
+        def validate(self, *_args):
+            raise RuntimeError("private citation detail")
+
+    provider = FakeProvider(
+        GenerationPayload(status="ANSWERED", answer="Claim [S1].", cited_source_ids=["S1"])
+    )
+    rag = RagOrchestrator(
+        search_service=FakeSearch([make_result()]),
+        provider_factory=lambda: provider,
+        citation_validator=FailingCitationValidator(),
+    )
+
+    response = rag.answer(make_request())
+
+    assert response.status == RagStatus.PROCESSING_ERROR
+    assert response.metrics.failure_stage == "validate_citations"
+    assert response.metrics.citation_validation == "INVALID"
+    assert response.citations == []
+
+
+def test_retry_limits_are_one_retrieval_and_one_generation_call() -> None:
+    search = FakeSearch([make_result()])
+    provider = FakeProvider(
+        GenerationPayload(status="ANSWERED", answer="Claim [S1].", cited_source_ids=["S1"])
+    )
+    rag = RagOrchestrator(search_service=search, provider_factory=lambda: provider)
+
+    response = rag.answer(make_request())
+
+    assert response.metrics.retrieval_attempt_count == 1
+    assert response.metrics.llm_call_count == 1
+    assert response.metrics.transition_count <= 7
+
+
+def test_state_is_isolated_between_invocations_and_tenant_is_preserved() -> None:
+    tenant_one, tenant_two = uuid4(), uuid4()
+    search = FakeSearch([make_result()])
+    provider = FakeProvider(
+        GenerationPayload(status="ANSWERED", answer="Claim [S1].", cited_source_ids=["S1"])
+    )
+    rag = RagOrchestrator(search_service=search, provider_factory=lambda: provider)
+
+    first = rag.answer(make_request(tenant_one))
+    second = rag.answer(make_request(tenant_two))
+
+    assert first.execution_id != second.execution_id
+    assert search.request[0] == tenant_two
+    assert first.metrics.retrieval_attempt_count == second.metrics.retrieval_attempt_count == 1
+    assert first.metrics.node_metrics is not second.metrics.node_metrics
+
+
+def test_invalid_workflow_request_state_is_rejected() -> None:
+    rag = RagOrchestrator(search_service=FakeSearch([]))
+
+    with pytest.raises(ValueError, match="request state is invalid"):
+        rag.answer(object())
 
 
 @pytest.mark.parametrize(
@@ -219,6 +419,7 @@ def test_openai_provider_uses_configured_timeout_retry_and_token_limit(monkeypat
             llm_max_retries=1,
             llm_max_output_tokens=123,
             llm_temperature=0.2,
+            embedding_timeout_seconds=8,
         ),
     )
     monkeypatch.setattr("app.rag.provider.ChatOpenAI", FakeChatModel)
@@ -304,3 +505,34 @@ def test_internal_rag_api_preserves_the_versioned_camel_case_contract(monkeypatc
     assert received[0].top_k == 4
     assert response.json()["executionId"]
     assert response.json()["metrics"]["promptVersion"] == "1"
+
+
+def test_internal_rag_api_returns_gateway_failure_with_stage_metrics(monkeypatch) -> None:
+    monkeypatch.setattr(
+        security, "get_settings", lambda: Settings(internal_service_token="internal-secret")
+    )
+
+    class FailedWorkflow:
+        def answer(self, _request):
+            return RagResponse(
+                execution_id=uuid4(),
+                answer="RAG processing is temporarily unavailable.",
+                status=RagStatus.PROCESSING_ERROR,
+                citations=[],
+                metrics=RagMetrics(
+                    prompt_version="1",
+                    failure_stage="retrieve",
+                    final_status=RagStatus.PROCESSING_ERROR,
+                ),
+            )
+
+    monkeypatch.setattr(rag_api, "RagOrchestrator", FailedWorkflow)
+    response = TestClient(app).post(
+        "/internal/v1/rag/answers",
+        headers={"Authorization": "Bearer internal-secret"},
+        json={"tenantId": str(uuid4()), "question": "Question?"},
+    )
+
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == "2"
+    assert response.json()["metrics"]["failureStage"] == "retrieve"

@@ -26,6 +26,7 @@ class OpenAIEmbeddingProvider:
                 model=settings.embedding_model,
                 dimensions=settings.embedding_dimensions,
                 api_key=settings.openai_api_key,
+                request_timeout=settings.embedding_timeout_seconds,
                 max_retries=2,
             )
         self._client = client

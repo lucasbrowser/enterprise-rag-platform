@@ -12,6 +12,7 @@ class ResponseFormatter:
         metrics: RagMetrics,
         citations=None,
     ) -> RagResponse:
+        metrics.final_status = status
         return RagResponse(
             execution_id=execution_id,
             answer=answer,

@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     openai_api_key: str = Field(default="", validation_alias="OPENAI_API_KEY")
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: Literal[1536] = 1536
+    embedding_timeout_seconds: float = Field(default=10.0, gt=0)
     llm_model: str = ""
     llm_timeout_seconds: float = Field(default=30.0, gt=0)
     llm_max_retries: int = Field(default=1, ge=0, le=3)

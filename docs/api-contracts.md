@@ -77,7 +77,7 @@ Java exige JWT válido com `tenant_id` UUID, deriva o tenant do token e não ace
 }
 ```
 
-`documentIds`, `contentTypes`, `topK` e `threshold` seguem os mesmos limites/defaults da busca semântica. Resposta `200` inclui `executionId`, `answer`, `status`, `citations` e `metrics`. Cada citação contém `sourceId`, IDs do chunk/documento/versão, nome, página, índice e score; os metadados vêm exclusivamente dos resultados T-05. `metrics` inclui tempos de retrieval/contexto/geração/total, contagens de fontes, versão do prompt, modelo e tokens quando fornecidos pelo provedor. Estados de sucesso: `ANSWERED`, `INSUFFICIENT_EVIDENCE` e `NO_RESULTS`. Resposta factual requer citação validada. Sem resultados, o modelo não é chamado. Falha de provedor/infraestrutura retorna `503` com detalhe sanitizado.
+`documentIds`, `contentTypes`, `topK` e `threshold` seguem os mesmos limites/defaults da busca semântica. Resposta `200` inclui `executionId`, `answer`, `status`, `citations` e `metrics`. Cada citação contém `sourceId`, IDs do chunk/documento/versão, nome, página, índice e score; os metadados vêm exclusivamente dos resultados T-05. `metrics` inclui tempos de retrieval/contexto/geração/total, contagens de fontes, versão do prompt, modelo/tokens quando fornecidos pelo provedor, `nodeMetrics` (nó, estado e duração), `transitionCount`, `retrievalAttemptCount`, `llmCallCount`, `evidenceAssessment`, `citationValidation` e `finalStatus`. `failureStage` aparece apenas em falha operacional controlada. Estados de sucesso: `ANSWERED`, `INSUFFICIENT_EVIDENCE` e `NO_RESULTS`. Resposta factual requer citação validada. Sem resultados, o modelo não é chamado. Falha de provedor/infraestrutura retorna `503` com detalhe sanitizado.
 
 Exemplo de resposta:
 
@@ -109,7 +109,23 @@ Exemplo de resposta:
     "model": "configured-chat-model",
     "promptVersion": "1",
     "inputTokens": 620,
-    "outputTokens": 45
+    "outputTokens": 45,
+    "nodeMetrics": [
+      {"node": "initialize", "status": "COMPLETED", "durationMs": 0.1},
+      {"node": "retrieve", "status": "COMPLETED", "durationMs": 12.4},
+      {"node": "assess_evidence", "status": "COMPLETED", "durationMs": 0.1},
+      {"node": "build_context", "status": "COMPLETED", "durationMs": 1.2},
+      {"node": "generate_answer", "status": "COMPLETED", "durationMs": 340.6},
+      {"node": "validate_citations", "status": "COMPLETED", "durationMs": 0.2},
+      {"node": "finalize", "status": "COMPLETED", "durationMs": 0.3}
+    ],
+    "transitionCount": 7,
+    "retrievalAttemptCount": 1,
+    "llmCallCount": 1,
+    "evidenceAssessment": "SUFFICIENT",
+    "citationValidation": "VALID",
+    "finalStatus": "ANSWERED",
+    "failureStage": null
   }
 }
 ```

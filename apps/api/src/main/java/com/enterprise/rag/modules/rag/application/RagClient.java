@@ -42,7 +42,17 @@ public interface RagClient {
             String model,
             String promptVersion,
             Integer inputTokens,
-            Integer outputTokens) {}
+            Integer outputTokens,
+            List<RagNodeMetric> nodeMetrics,
+            int transitionCount,
+            int retrievalAttemptCount,
+            int llmCallCount,
+            String evidenceAssessment,
+            String citationValidation,
+            String finalStatus,
+            String failureStage) {}
+
+    record RagNodeMetric(String node, String status, double durationMs) {}
 
     enum RagStatus {
         ANSWERED,
